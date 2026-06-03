@@ -1,0 +1,1898 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#080808">
+  <title>Mafia - Synchronized Game Engine</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;700&family=Courier+Prime:wght@400;700&family=Lora:wght@400;700&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+  <style>
+    :root {
+      --void: #080808;
+      --surface: #111111;
+      --surface-lift: #181818;
+      --rule: #1e1e1e;
+      --crimson: #C41E3A;
+      --crimson-dark: #7B0020;
+      --crimson-glow: rgba(196,30,58,0.15);
+      --gold: #D4A017;
+      --white: #F0F0F0;
+      --dim: #888880;
+      --muted: #444440;
+      --green: #22C55E;
+      --blue: #3B82F6;
+      --pink: #EC4899;
+      --purple: #A855F7;
+    }
+
+    * { box-sizing: border-box; }
+    html { min-height: 100%; background: var(--void); }
+    body {
+      min-height: 100dvh;
+      margin: 0;
+      background: radial-gradient(circle at 50% -10%, rgba(196,30,58,.08), transparent 32rem), var(--void);
+      color: var(--white);
+      font-family: "Lora", Georgia, serif;
+      -webkit-font-smoothing: antialiased;
+      touch-action: manipulation;
+      user-select: none;
+      overflow-x: hidden;
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 999;
+      opacity: .5;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.88' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='.35'/%3E%3C/svg%3E");
+      mix-blend-mode: soft-light;
+    }
+    body.blackout { background: #000; }
+    input, textarea { user-select: text; }
+    button, input { font: inherit; }
+    button { touch-action: manipulation; }
+
+    #app {
+      position: relative;
+      z-index: 1;
+      min-height: 100dvh;
+      width: 100%;
+    }
+    .screen {
+      min-height: 100dvh;
+      width: 100%;
+      max-width: 420px;
+      margin: 0 auto;
+      padding: 24px 18px calc(28px + env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      animation: fadeUp .4s ease-out both;
+    }
+    .screen.center { align-items: center; justify-content: center; text-align: center; gap: 18px; }
+    .screen.black {
+      max-width: none;
+      align-items: center;
+      justify-content: center;
+      background: #000;
+      color: #141414;
+      text-align: center;
+    }
+    .screen.action { background: #040404; }
+    .stack { display: flex; flex-direction: column; gap: 14px; width: 100%; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+    .wordmark {
+      font-family: "Cormorant Garamond", Georgia, serif;
+      font-weight: 300;
+      font-size: clamp(4.8rem, 20vw, 8.5rem);
+      line-height: .82;
+      letter-spacing: 0;
+      color: var(--crimson);
+      text-shadow: 0 0 28px rgba(196,30,58,.55);
+      animation: glowPulse 3s ease-in-out infinite;
+    }
+    h1, h2, h3 {
+      font-family: "Cormorant Garamond", Georgia, serif;
+      line-height: 1.02;
+      margin: 0;
+      letter-spacing: 0;
+    }
+    h1 { font-size: clamp(2.5rem, 12vw, 4.1rem); }
+    h2 { font-size: clamp(2rem, 8vw, 3rem); }
+    h3 { font-size: clamp(1.35rem, 6vw, 2rem); }
+    p { margin: 0; color: var(--dim); line-height: 1.65; font-size: 1rem; }
+    .label, .badge, .data, .subtitle {
+      font-family: "Courier Prime", monospace;
+      text-transform: uppercase;
+      letter-spacing: .12em;
+    }
+    .subtitle { color: var(--dim); font-size: .86rem; }
+    .footer-note { color: var(--muted); font-size: .72rem; margin-top: 18px; }
+    .btn {
+      min-height: 48px;
+      width: 100%;
+      border-radius: 4px;
+      border: 1px solid transparent;
+      padding: 13px 16px;
+      color: var(--white);
+      cursor: pointer;
+      transition: transform .12s ease, background .2s ease, border-color .2s ease, opacity .2s ease;
+      font-family: "Courier Prime", monospace;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .12em;
+    }
+    .btn:active { transform: scale(.97); }
+    .btn:disabled { opacity: .42; cursor: not-allowed; transform: none; }
+    .btn-primary { background: var(--crimson); color: #fff; box-shadow: 0 4px 24px rgba(196,30,58,.35); }
+    .btn-primary:not(:disabled):hover { background: var(--crimson-dark); }
+    .btn-secondary { background: transparent; color: var(--white); border-color: #333; }
+    .btn-gold { background: var(--gold); color: #000; box-shadow: 0 4px 24px rgba(212,160,23,.3); }
+    .btn-ghost { background: transparent; color: var(--dim); border-color: #222; }
+    .btn-small { min-height: 38px; padding: 8px 10px; font-size: .78rem; }
+    .icon-btn, .step-btn {
+      width: 44px;
+      min-width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      display: inline-grid;
+      place-items: center;
+      padding: 0;
+    }
+    .step-btn {
+      width: 36px;
+      min-width: 36px;
+      height: 36px;
+      min-height: 36px;
+      border: 1px solid var(--crimson);
+      background: transparent;
+      color: var(--white);
+      box-shadow: none;
+    }
+    .field { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+    .field label { color: var(--dim); font-size: .78rem; }
+    .input {
+      width: 100%;
+      min-height: 52px;
+      border-radius: 4px;
+      border: 1px solid #292929;
+      background: #0c0c0c;
+      color: var(--white);
+      padding: 13px 14px;
+      outline: none;
+      font-family: "Lora", Georgia, serif;
+      font-size: 1rem;
+    }
+    .input:focus { border-color: var(--crimson); box-shadow: 0 0 0 3px var(--crimson-glow); }
+    .code-input {
+      text-align: center;
+      text-transform: uppercase;
+      font-family: "Courier Prime", monospace;
+      font-size: 1.875rem;
+      letter-spacing: .35em;
+      padding-left: calc(14px + .35em);
+    }
+    .error { color: var(--crimson); font-family: "Courier Prime", monospace; font-size: .82rem; min-height: 1.2em; }
+    .muted { color: var(--dim); }
+    .dim { color: var(--muted); }
+    .gold { color: var(--gold); }
+    .green { color: var(--green); }
+    .crimson { color: var(--crimson); }
+    .pulse { animation: glowPulse 3s ease-in-out infinite; }
+    .spinner { font-size: 3.25rem; animation: breathe 1.2s ease-in-out infinite; }
+    .room-code {
+      font-family: "Courier Prime", monospace;
+      color: var(--gold);
+      font-weight: 700;
+      letter-spacing: .16em;
+      font-size: clamp(3.2rem, 17vw, 5rem);
+      line-height: 1;
+      text-align: center;
+    }
+    .panel {
+      width: 100%;
+      background: rgba(17,17,17,.92);
+      border: 1px solid var(--rule);
+      border-radius: 6px;
+      padding: 14px;
+    }
+    .section-title {
+      color: var(--dim);
+      font-family: "Courier Prime", monospace;
+      text-transform: uppercase;
+      letter-spacing: .14em;
+      font-size: .76rem;
+      margin: 6px 0 10px;
+    }
+    .player-row, .target-row, .role-row {
+      min-height: 50px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid var(--rule);
+      padding: 10px 0;
+    }
+    .player-row:last-child, .target-row:last-child, .role-row:last-child { border-bottom: 0; }
+    .name-line { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--green);
+      box-shadow: 0 0 12px rgba(34,197,94,.42);
+      flex: 0 0 auto;
+    }
+    .dot.dead { background: #555; box-shadow: none; }
+    .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .badges { display: flex; gap: 5px; flex: 0 0 auto; }
+    .badge {
+      border: 1px solid #303030;
+      border-radius: 3px;
+      padding: 3px 5px 2px;
+      color: var(--dim);
+      font-size: .62rem;
+      line-height: 1;
+    }
+    .badge.host { color: #000; background: var(--gold); border-color: var(--gold); }
+    .badge.you { color: var(--white); border-color: var(--crimson); }
+    .counter { display: flex; align-items: center; gap: 12px; }
+    .count { min-width: 28px; text-align: center; font-family: "Courier Prime", monospace; color: var(--crimson); font-size: 1.375rem; }
+    .role-meta { color: var(--dim); font-size: .76rem; margin-top: 3px; }
+    .announce {
+      background: rgba(196,30,58,.08);
+      border: 1px solid rgba(196,30,58,.25);
+      border-radius: 6px;
+      padding: 18px;
+      font-size: 1rem;
+      line-height: 1.7;
+      color: var(--white);
+    }
+    .ad {
+      border: 1px dashed #3a3322;
+      border-radius: 6px;
+      padding: 14px;
+      background: rgba(212,160,23,.06);
+      text-align: center;
+      color: var(--dim);
+    }
+    .ad button { margin-top: 8px; }
+    .skins {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .skin {
+      min-height: 92px;
+      border: 1px solid #3a3322;
+      border-radius: 6px;
+      background: linear-gradient(145deg, rgba(212,160,23,.18), rgba(196,30,58,.08) 45%, rgba(0,0,0,.6));
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 8px;
+      color: var(--gold);
+    }
+    .skin .price { font-size: .72rem; color: var(--white); }
+    .target-row {
+      width: 100%;
+      border: 0;
+      border-top: 1px solid var(--rule);
+      background: transparent;
+      color: var(--white);
+      text-align: left;
+      border-radius: 0;
+      font-family: "Lora", Georgia, serif;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+    .target-row:last-child { border-bottom: 1px solid var(--rule); }
+    .target-row.selected {
+      border-left: 3px solid var(--crimson);
+      background: rgba(196,30,58,.12);
+      padding-left: 12px;
+    }
+    .role-reveal {
+      background: #050505;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 16px;
+    }
+    .role-icon { font-size: 3.25rem; line-height: 1; }
+    .role-name {
+      font-family: "Cormorant Garamond", Georgia, serif;
+      font-size: clamp(3rem, 13vw, 4.6rem);
+      line-height: .92;
+      font-weight: 700;
+      animation: glowPulse 3s ease-in-out infinite;
+    }
+    .partner-box {
+      width: 100%;
+      border: 1px solid rgba(236,72,153,.35);
+      border-radius: 6px;
+      background: rgba(236,72,153,.1);
+      padding: 12px;
+      color: var(--pink);
+    }
+    .black-moon { font-size: 3rem; color: #101010; }
+    .host-indicator {
+      position: fixed;
+      bottom: calc(16px + env(safe-area-inset-bottom));
+      left: 0;
+      right: 0;
+      text-align: center;
+      color: #101010;
+      font-size: .72rem;
+    }
+    .result-blue { background: #02020a; }
+    .final-list { display: flex; flex-direction: column; gap: 8px; }
+    .modal-backdrop {
+      position: fixed;
+      z-index: 20;
+      inset: 0;
+      background: rgba(0,0,0,.72);
+      display: grid;
+      align-items: end;
+      padding: 12px;
+    }
+    .modal {
+      width: min(100%, 680px);
+      max-height: min(84dvh, 720px);
+      overflow: auto;
+      margin: 0 auto;
+      border: 1px solid #303030;
+      border-radius: 8px 8px 4px 4px;
+      background: #111;
+      padding: 16px;
+      animation: fadeUp .28s ease-out both;
+    }
+    .plans {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .plan {
+      border: 1px solid #2a2a2a;
+      border-radius: 6px;
+      padding: 12px;
+      background: #0b0b0b;
+    }
+    .plan h3 { font-size: 1.55rem; }
+    .plan ul { margin: 8px 0 0; padding-left: 18px; color: var(--dim); line-height: 1.55; }
+    .narrator {
+      position: sticky;
+      bottom: 0;
+      margin-top: auto;
+      padding-top: 12px;
+    }
+    @media (min-width: 660px) {
+      .modal-backdrop { align-items: center; }
+      .modal { border-radius: 8px; }
+      .plans { grid-template-columns: repeat(3, 1fr); }
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes glowPulse {
+      0%, 100% { text-shadow: 0 0 16px rgba(196,30,58,.25); }
+      50% { text-shadow: 0 0 32px rgba(196,30,58,.7); }
+    }
+    @keyframes breathe {
+      0%, 100% { opacity: .48; transform: scale(.96); }
+      50% { opacity: 1; transform: scale(1.04); }
+    }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+
+  <script>
+  (() => {
+    "use strict";
+
+    const ROLES = {
+      mafia: {
+        label: "Mafia", icon: "🔫", color: "#C41E3A", alignment: "Evil", action: "Kill Action",
+        description: "Eliminate the town each night. Act innocent by day to avoid the vote. Multiple Mafia members see each other; only one submits the kill.",
+        nightPhase: "NIGHT_MAFIA", targets: "living non-mafia", maxCount: Infinity, minCount: 1
+      },
+      police: {
+        label: "Detective", icon: "🔍", color: "#3B82F6", alignment: "Town", action: "Investigate",
+        description: "Each night, investigate one player. Learn instantly if they are Mafia or not. Keep your knowledge secret, or use it strategically.",
+        nightPhase: "NIGHT_POLICE", targets: "living non-self", maxCount: 1, minCount: 0
+      },
+      doctor: {
+        label: "Doctor", icon: "💉", color: "#22C55E", alignment: "Town", action: "Protect",
+        description: "Each night, choose one player to protect from death. You may protect yourself. Your patient will never know you saved them.",
+        nightPhase: "NIGHT_DOCTOR", targets: "living any", maxCount: 1, minCount: 0
+      },
+      couple: {
+        label: "The Couple", icon: "💞", color: "#EC4899", alignment: "Town", action: "Linked",
+        description: "You are bound to your partner. If they die at night or are voted out, you will die of heartbreak. You know each other's identity.",
+        nightPhase: null, targets: "none", maxCount: 1, minCount: 0
+      },
+      whore: {
+        label: "Courtesan", icon: "🌹", color: "#A855F7", alignment: "Neutral", action: "Block",
+        description: "Each night, visit someone. If they are Mafia, their kill is silently nullified. You receive no feedback on whether you blocked a kill.",
+        nightPhase: "NIGHT_WHORE", targets: "living non-self", maxCount: 1, minCount: 0
+      },
+      jester: {
+        label: "Jester", icon: "🃏", color: "#D4A017", alignment: "Neutral", action: "Sole Win Condition",
+        description: "You win if the town votes you out during the Day Phase. Play suspiciously. Let them think you're Mafia. If you die at night, you lose.",
+        nightPhase: null, targets: "none", maxCount: 1, minCount: 0
+      },
+      villager: {
+        label: "Villager", icon: "🏘️", color: "#666666", alignment: "Town", action: "None",
+        description: "Find and eliminate the Mafia through deduction and voting. Your voice in the Day Phase is your only weapon.",
+        nightPhase: null, targets: "none", maxCount: Infinity, minCount: 0
+      }
+    };
+
+    const roleOrder = ["mafia", "police", "doctor", "couple", "whore", "jester"];
+    const nightRoleByPhase = {
+      NIGHT_WHORE: "whore",
+      NIGHT_MAFIA: "mafia",
+      NIGHT_DOCTOR: "doctor",
+      NIGHT_POLICE: "police"
+    };
+    const actionPrompt = {
+      mafia: "Choose your victim:",
+      doctor: "Choose who to protect:",
+      police: "Choose who to investigate:",
+      whore: "Choose who to visit:"
+    };
+    const storage = {
+      name: "mafia.playerName",
+      cosmetics: "mafia.ownedCosmetics",
+      lastRoom: "mafia.lastRoom"
+    };
+
+    const app = document.getElementById("app");
+    const $ = (sel, root = document) => root.querySelector(sel);
+    const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" }[ch]));
+    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const uid = () => (crypto.randomUUID ? crypto.randomUUID() : "p-" + Math.random().toString(36).slice(2) + Date.now().toString(36));
+    const isHostedPage = () => /^https?:$/.test(location.protocol);
+    const readInviteCode = () => {
+      const params = new URLSearchParams(location.search);
+      const raw = params.get("room") || params.get("code") || location.hash.replace(/^#room=/i, "");
+      const code = String(raw || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+      return code.length === 6 ? code : "";
+    };
+    const randomCode = () => {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      return Array.from({ length: 6 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+    };
+    const role = (key) => ROLES[key] || ROLES.villager;
+
+    let state = {
+      screen: readInviteCode() ? "JOIN_SETUP" : "LANDING",
+      isHost: false,
+      selfId: null,
+      hostId: null,
+      roomCode: readInviteCode(),
+      inviteCode: readInviteCode(),
+      players: [],
+      roleConfig: { mafia: 1, police: 1, doctor: 1, couple: 0, whore: 0, jester: 0 },
+      privateRole: null,
+      couplePartnerId: null,
+      couplePartnerName: null,
+      mafiaIds: [],
+      phase: "LANDING",
+      roundNumber: 0,
+      morningDeaths: [],
+      morningAnnouncement: "",
+      gameOver: null,
+      voteResult: null,
+      votesCast: 0,
+      aliveVoters: 0,
+      selectedVote: null,
+      actionSubmittedPhase: null,
+      policeResult: null,
+      roleRevealLeft: 12,
+      error: "",
+      narratorLine: "",
+      speechFallback: false,
+      hostDisconnected: false,
+      recoveryMessage: "",
+      wakeLockActive: false,
+      backendStatus: isHostedPage() ? "checking" : "local",
+      modal: null
+    };
+
+    let peer = null;
+    let hostConn = null;
+    let conns = new Map();
+    let hostBackup = null;
+    let recoveryStarted = false;
+    let recoveryRetryTimer = null;
+    let fullPlayers = [];
+    let nightActions = {};
+    let votes = {};
+    let nightWaiter = null;
+    let runningNight = false;
+    let timers = [];
+    let speechQueue = [];
+    let speaking = false;
+    let manualSpeechResolve = null;
+    let wakeLock = null;
+
+    function setState(patch) {
+      state = { ...state, ...patch };
+      render();
+    }
+
+    function sessionKey(code) {
+      return `mafia.session.${String(code || "").toUpperCase()}`;
+    }
+
+    function readSession(code) {
+      if (!code) return null;
+      try {
+        return JSON.parse(localStorage.getItem(sessionKey(code)) || "null");
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function saveSession(code, data) {
+      if (!code || !data?.id) return;
+      const session = { ...(readSession(code) || {}), ...data, code, updatedAt: Date.now() };
+      localStorage.setItem(sessionKey(code), JSON.stringify(session));
+      localStorage.setItem(storage.lastRoom, code);
+    }
+
+    function lastSession() {
+      return readSession(localStorage.getItem(storage.lastRoom));
+    }
+
+    function updateCurrentSession(data) {
+      if (!state.roomCode || !state.selfId) return;
+      saveSession(state.roomCode, { ...(readSession(state.roomCode) || {}), id: state.selfId, ...data });
+    }
+
+    function clearTimers() {
+      timers.forEach(clearTimeout);
+      timers = [];
+    }
+    function later(fn, ms) {
+      const id = setTimeout(() => {
+        timers = timers.filter((timer) => timer !== id);
+        fn();
+      }, ms);
+      timers.push(id);
+      return id;
+    }
+    function publicPlayers() {
+      return fullPlayers.map((p) => ({
+        id: p.id,
+        name: p.name,
+        alive: p.alive,
+        connected: p.connected !== false,
+        host: p.host,
+        role: (!p.alive || state.phase === "GAME_OVER") ? p.role : null,
+        couplePartnerId: (!p.alive || state.phase === "GAME_OVER") ? p.couplePartnerId : null
+      }));
+    }
+    function getSelf() {
+      return (state.isHost ? fullPlayers : state.players).find((p) => p.id === state.selfId);
+    }
+    function isAliveSelf() {
+      const self = getSelf();
+      return !!self && self.alive !== false;
+    }
+    function hostPlayer() {
+      return fullPlayers.find((p) => p.id === state.selfId);
+    }
+
+    function currentBackup() {
+      return {
+        fullPlayers: fullPlayers.map((p) => ({ ...p })),
+        phase: state.phase,
+        screen: state.screen,
+        roomCode: state.roomCode,
+        roleConfig: { ...state.roleConfig },
+        roundNumber: state.roundNumber,
+        morningDeaths: state.morningDeaths,
+        morningAnnouncement: state.morningAnnouncement,
+        gameOver: state.gameOver,
+        voteResult: state.voteResult,
+        votes: { ...votes },
+        nightActions: { ...nightActions },
+        narratorLine: state.narratorLine,
+        updatedAt: Date.now()
+      };
+    }
+
+    function rememberBackup(backup) {
+      if (!backup || !Array.isArray(backup.fullPlayers)) return;
+      hostBackup = backup;
+    }
+
+    function backendRoomUrl(action, code = state.roomCode) {
+      if (!code || !isHostedPage()) return "";
+      return `/api/rooms/${encodeURIComponent(code)}/${action}`;
+    }
+
+    function sendBackendBackup(backup) {
+      const url = backendRoomUrl("backup", backup?.roomCode);
+      if (!url) return;
+      fetch(url, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ backup }),
+        keepalive: true
+      }).catch(() => {});
+    }
+
+    async function loadBackendBackup(code = state.roomCode) {
+      const url = backendRoomUrl("backup", code);
+      if (!url) return null;
+      try {
+        const response = await fetch(url, { cache: "no-store" });
+        if (!response.ok) return null;
+        const payload = await response.json();
+        rememberBackup(payload.backup);
+        return payload.backup || null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    async function checkBackendHealth() {
+      if (!isHostedPage()) return;
+      try {
+        const response = await fetch("/api/health", { cache: "no-store" });
+        const health = response.ok ? await response.json() : null;
+        setState({ backendStatus: health?.ok ? (health.persistent ? "persistent" : "online") : "offline" });
+      } catch (_) {
+        setState({ backendStatus: "offline" });
+      }
+    }
+
+    function sendHostBackup() {
+      if (!state.isHost) return;
+      const backup = currentBackup();
+      rememberBackup(backup);
+      sendBackendBackup(backup);
+      conns.forEach((conn) => safeSend(conn, { type: "HOST_BACKUP", backup }));
+    }
+
+    function broadcast() {
+      if (!state.isHost) return;
+      const snapshot = {
+        type: "STATE",
+        phase: state.phase,
+        players: publicPlayers(),
+        morningDeaths: state.morningDeaths,
+        morningAnnouncement: state.morningAnnouncement,
+        gameOver: state.gameOver,
+        roundNumber: state.roundNumber,
+        voteResult: state.voteResult,
+        votesCast: Object.keys(votes).length,
+        aliveVoters: aliveVoters().length,
+        roleConfig: state.roleConfig
+      };
+      conns.forEach((conn) => safeSend(conn, snapshot));
+      state.players = snapshot.players;
+      sendHostBackup();
+      render();
+    }
+    function safeSend(conn, message) {
+      try {
+        if (conn && conn.open) conn.send(message);
+      } catch (_) {}
+    }
+    function toPlayer(playerId, message) {
+      if (playerId === state.selfId) {
+        receivePrivate(message);
+        return;
+      }
+      safeSend(conns.get(playerId), message);
+    }
+    function broadcastPhase(phase, patch = {}) {
+      if (!state.isHost) return;
+      state.phase = phase;
+      state.screen = phase;
+      Object.assign(state, patch);
+      broadcast();
+    }
+    function aliveVoters() {
+      return fullPlayers.filter((p) => p.alive && p.connected !== false);
+    }
+
+    async function requestWakeLock() {
+      if (!state.isHost || !("wakeLock" in navigator)) return;
+      try {
+        wakeLock = await navigator.wakeLock.request("screen");
+        wakeLock.addEventListener("release", () => {
+          wakeLock = null;
+          if (state.wakeLockActive) setState({ wakeLockActive: false });
+        });
+        if (!state.wakeLockActive) setState({ wakeLockActive: true });
+      } catch (_) {
+        if (state.wakeLockActive) setState({ wakeLockActive: false });
+      }
+    }
+
+    async function releaseWakeLock() {
+      try {
+        if (wakeLock) await wakeLock.release();
+      } catch (_) {}
+      wakeLock = null;
+      if (state.wakeLockActive) setState({ wakeLockActive: false });
+    }
+
+    function createPeerAsHost(name) {
+      if (!window.Peer) {
+        setState({ error: "PeerJS could not load. Check your connection and reload." });
+        return;
+      }
+      const code = randomCode();
+      const selfId = uid();
+      saveSession(code, { id: selfId, name, isHost: true });
+      setState({ screen: "CONNECTING", isHost: true, roomCode: code, error: "", selfId, hostId: "maf-" + code });
+      fullPlayers = [{ id: selfId, name, alive: true, connected: true, host: true, role: null, couplePartnerId: null }];
+      localStorage.setItem(storage.name, name);
+      requestWakeLock();
+      peer = new Peer("maf-" + code, { debug: 1 });
+      peer.on("open", () => {
+        setState({ screen: "LOBBY", phase: "LOBBY", players: publicPlayers() });
+        broadcast();
+      });
+      peer.on("connection", (conn) => wireHostConnection(conn));
+      peer.on("error", (err) => {
+        setState({ screen: "HOST_SETUP", error: err.type === "unavailable-id" ? "Room code taken - try again." : "Could not create room. Try again." });
+      });
+    }
+
+    function joinPeerRoom(name, code) {
+      if (!window.Peer) {
+        setState({ error: "PeerJS could not load. Check your connection and reload." });
+        return;
+      }
+      localStorage.setItem(storage.name, name);
+      const existing = readSession(code);
+      const selfId = existing?.id || uid();
+      saveSession(code, { id: selfId, name, isHost: false });
+      setState({ screen: "CONNECTING", isHost: false, selfId, roomCode: code, hostId: "maf-" + code, error: "", hostDisconnected: false });
+      peer = new Peer(undefined, { debug: 1 });
+      const timeout = later(() => {
+        cleanupPeer();
+        setState({ screen: "JOIN_SETUP", error: "Could not connect. Try a different network, or ask the host to regenerate the code." });
+      }, 15000);
+      peer.on("open", () => {
+        hostConn = peer.connect("maf-" + code, { reliable: true });
+        hostConn.on("open", () => {
+          clearTimeout(timeout);
+          safeSend(hostConn, { type: "JOIN", id: selfId, name });
+        });
+        hostConn.on("data", handleClientMessage);
+        hostConn.on("close", () => beginHostRecovery());
+        hostConn.on("error", () => setState({ screen: "JOIN_SETUP", error: "Could not connect. Try a different network, or ask the host to regenerate the code." }));
+      });
+      peer.on("error", () => setState({ screen: "JOIN_SETUP", error: "Could not connect. Try a different network, or ask the host to regenerate the code." }));
+    }
+
+    function wireHostConnection(conn) {
+      let playerId = null;
+      conn.on("data", (message) => {
+        if (!message || typeof message !== "object") return;
+        if (message.type === "JOIN") {
+          playerId = String(message.id || uid());
+          const cleanName = String(message.name || "Player").trim().slice(0, 24);
+          conns.set(playerId, conn);
+          const existing = fullPlayers.find((p) => p.id === playerId);
+          if (existing) {
+            existing.connected = true;
+            existing.name = cleanName;
+          } else if (state.phase === "LOBBY") {
+            fullPlayers.push({ id: playerId, name: cleanName, alive: true, connected: true, host: false, role: null, couplePartnerId: null });
+          } else {
+            safeSend(conn, { type: "ERROR", message: "This game has already started." });
+            return;
+          }
+          sendPrivateRole(fullPlayers.find((p) => p.id === playerId));
+          broadcast();
+          return;
+        }
+        if (message.type === "NIGHT_ACTION") acceptNightAction(playerId, message);
+        if (message.type === "VOTE") acceptVote(playerId, message.targetId);
+      });
+      conn.on("close", () => {
+        if (!playerId) return;
+        conns.delete(playerId);
+        const player = fullPlayers.find((p) => p.id === playerId);
+        if (!player) return;
+        if (state.phase === "LOBBY") {
+          fullPlayers = fullPlayers.filter((p) => p.id !== playerId);
+        } else {
+          player.connected = false;
+        }
+        broadcast();
+        if (state.phase === "VOTING") maybeResolveVotes();
+      });
+    }
+
+    function handleClientMessage(message) {
+      if (!message || typeof message !== "object") return;
+      if (message.type === "HOST_BACKUP") {
+        rememberBackup(message.backup);
+        return;
+      }
+      if (message.type === "STATE") {
+        const nextScreen = state.policeResult ? "POLICE_RESULT" : message.phase;
+        recoveryStarted = false;
+        if (recoveryRetryTimer) clearTimeout(recoveryRetryTimer);
+        recoveryRetryTimer = null;
+        setState({
+          screen: nextScreen,
+          phase: message.phase,
+          players: message.players || [],
+          morningDeaths: message.morningDeaths || [],
+          morningAnnouncement: message.morningAnnouncement || "",
+          gameOver: message.gameOver || null,
+          roundNumber: message.roundNumber || 0,
+          voteResult: message.voteResult || null,
+          votesCast: message.votesCast || 0,
+          aliveVoters: message.aliveVoters || 0,
+          roleConfig: message.roleConfig || state.roleConfig,
+          hostDisconnected: false,
+          recoveryMessage: ""
+        });
+      }
+      if (message.type === "PRIVATE" || message.type === "POLICE_RESULT") receivePrivate(message);
+      if (message.type === "ERROR") setState({ error: message.message || "Connection error." });
+    }
+
+    function receivePrivate(message) {
+      if (message.type === "PRIVATE") {
+        updateCurrentSession({
+          role: message.role,
+          couplePartnerId: message.couplePartnerId || null,
+          couplePartnerName: message.couplePartnerName || null,
+          mafiaIds: message.mafiaIds || []
+        });
+        setState({
+          privateRole: message.role,
+          couplePartnerId: message.couplePartnerId || null,
+          couplePartnerName: message.couplePartnerName || null,
+          mafiaIds: message.mafiaIds || [],
+          actionSubmittedPhase: null,
+          selectedVote: null
+        });
+      }
+      if (message.type === "POLICE_RESULT") {
+        setState({ screen: "POLICE_RESULT", policeResult: { targetName: message.targetName, isMafia: !!message.isMafia } });
+        later(() => {
+          if (state.screen === "POLICE_RESULT") setState({ screen: state.phase, policeResult: null });
+        }, 12000);
+      }
+    }
+
+    function cleanupPeer() {
+      try { conns.forEach((conn) => conn.close()); } catch (_) {}
+      try { if (hostConn) hostConn.close(); } catch (_) {}
+      try { if (peer) peer.destroy(); } catch (_) {}
+      peer = null;
+      hostConn = null;
+      conns = new Map();
+    }
+
+    function recoveryCandidate(backup) {
+      const players = (backup?.fullPlayers || []).filter((p) => !p.host && p.connected !== false);
+      return players.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))[0] || null;
+    }
+
+    async function beginHostRecovery() {
+      if (state.isHost || recoveryStarted) return;
+      recoveryStarted = true;
+      const backup = hostBackup || await loadBackendBackup();
+      if (!backup) {
+        setState({ hostDisconnected: true, screen: "HOST_DISCONNECTED" });
+        return;
+      }
+      const candidate = recoveryCandidate(backup);
+      if (candidate && candidate.id === state.selfId) {
+        becomeRecoveryHost(backup);
+      } else {
+        const name = candidate ? candidate.name : "another player";
+        setState({ screen: "HOST_RECOVERY", recoveryMessage: `Host left. Waiting for ${name} to take over the room...` });
+        reconnectToRecoveredHost(backup, 0);
+      }
+    }
+
+    function becomeRecoveryHost(backup, attempt = 0) {
+      cleanupPeer();
+      clearTimers();
+      fullPlayers = backup.fullPlayers.map((p) => ({
+        ...p,
+        host: p.id === state.selfId,
+        connected: p.id === state.selfId ? true : false
+      }));
+      const self = fullPlayers.find((p) => p.id === state.selfId);
+      votes = { ...(backup.votes || {}) };
+      nightActions = { ...(backup.nightActions || {}) };
+      saveSession(backup.roomCode || state.roomCode, { id: state.selfId, name: self?.name || localStorage.getItem(storage.name) || "Host", isHost: true });
+      state = {
+        ...state,
+        isHost: true,
+        hostDisconnected: false,
+        recoveryMessage: attempt ? "Reclaiming the room code..." : "You are the new host. Rebuilding the room...",
+        roomCode: backup.roomCode || state.roomCode,
+        hostId: "maf-" + (backup.roomCode || state.roomCode),
+        phase: backup.phase || state.phase,
+        screen: "HOST_RECOVERY",
+        roleConfig: backup.roleConfig || state.roleConfig,
+        roundNumber: backup.roundNumber || 0,
+        morningDeaths: backup.morningDeaths || [],
+        morningAnnouncement: backup.morningAnnouncement || "",
+        gameOver: backup.gameOver || null,
+        voteResult: backup.voteResult || null,
+        players: publicPlayers()
+      };
+      if (self) {
+        state.privateRole = self.role;
+        state.couplePartnerId = self.couplePartnerId || null;
+        const partner = self.couplePartnerId ? fullPlayers.find((p) => p.id === self.couplePartnerId) : null;
+        state.couplePartnerName = partner ? partner.name : null;
+        state.mafiaIds = fullPlayers.filter((p) => p.role === "mafia").map((p) => p.id);
+      }
+      render();
+      peer = new Peer("maf-" + state.roomCode, { debug: 1 });
+      peer.on("open", () => {
+        recoveryStarted = false;
+        requestWakeLock();
+        setState({ screen: state.phase, recoveryMessage: "Host recovered. Players are reconnecting..." });
+        peer.on("connection", (conn) => wireHostConnection(conn));
+        sendHostBackup();
+        broadcast();
+        resumeRecoveredHost();
+      });
+      peer.on("error", (err) => {
+        if (err.type === "unavailable-id" && attempt < 10) {
+          later(() => becomeRecoveryHost(backup, attempt + 1), 1500);
+        } else {
+          setState({ screen: "HOST_RECOVERY", recoveryMessage: "Could not recover the room automatically. Ask everyone to rejoin a new room." });
+        }
+      });
+    }
+
+    function reconnectToRecoveredHost(backup, attempt) {
+      if (state.isHost) return;
+      cleanupPeer();
+      const code = backup.roomCode || state.roomCode;
+      const self = (backup.fullPlayers || []).find((p) => p.id === state.selfId);
+      const name = self?.name || localStorage.getItem(storage.name) || "Player";
+      peer = new Peer(undefined, { debug: 1 });
+      const retry = () => {
+        if (!recoveryStarted || state.isHost) return;
+        if (recoveryRetryTimer) clearTimeout(recoveryRetryTimer);
+        recoveryRetryTimer = later(() => reconnectToRecoveredHost(backup, attempt + 1), Math.min(1800 + attempt * 700, 6000));
+      };
+      peer.on("open", () => {
+        hostConn = peer.connect("maf-" + code, { reliable: true });
+        hostConn.on("open", () => {
+          safeSend(hostConn, { type: "JOIN", id: state.selfId, name });
+          setState({ recoveryMessage: "Reconnected. Waiting for the recovered host..." });
+        });
+        hostConn.on("data", handleClientMessage);
+        hostConn.on("close", () => {
+          if (!state.isHost) retry();
+        });
+        hostConn.on("error", retry);
+      });
+      peer.on("error", retry);
+    }
+
+    function resumeRecoveredHost() {
+      if (!state.isHost || state.gameOver) return;
+      if (state.phase === "ROLE_REVEAL") {
+        later(() => runNightPhase(), 4000);
+      } else if (state.phase === "VOTE_RESULT") {
+        later(() => runNightPhase(), 4000);
+      } else if (state.phase === "VOTING") {
+        maybeResolveVotes();
+      } else if (state.phase === "NIGHT_BLACK" || nightRoleByPhase[state.phase]) {
+        later(() => resolveMorningPhase(), 4000);
+      }
+    }
+
+    async function rejoinLastRoom() {
+      const session = lastSession();
+      if (!session?.code || !session?.id) return;
+      const name = session.name || localStorage.getItem(storage.name) || "Player";
+      if (session.isHost) {
+        setState({ screen: "HOST_RECOVERY", recoveryMessage: "Looking for your saved room..." });
+        const backup = await loadBackendBackup(session.code);
+        if (backup) {
+          state.selfId = session.id;
+          state.roomCode = session.code;
+          becomeRecoveryHost(backup);
+        } else {
+          setState({ screen: "HOST_SETUP", error: "No backend backup found for your last hosted room." });
+        }
+      } else {
+        joinPeerRoom(name, session.code);
+      }
+    }
+
+    function roleSlots(config = state.roleConfig) {
+      return (config.mafia || 0) + (config.police || 0) + (config.doctor || 0) + (config.whore || 0) + (config.jester || 0) + ((config.couple || 0) * 2);
+    }
+    function villagerCount(config = state.roleConfig) {
+      return fullPlayers.length - roleSlots(config);
+    }
+    function validConfig(config = state.roleConfig) {
+      return fullPlayers.length >= 3 && config.mafia >= 1 && roleSlots(config) <= fullPlayers.length && config.mafia <= Math.max(1, fullPlayers.length - 2);
+    }
+    function updateRoleConfig(key, delta) {
+      if (!state.isHost || state.phase !== "LOBBY") return;
+      const config = { ...state.roleConfig };
+      const max = key === "mafia" ? Math.max(1, fullPlayers.length - 2) : 1;
+      const min = key === "mafia" ? 1 : 0;
+      config[key] = Math.max(min, Math.min(max, (config[key] || 0) + delta));
+      setState({ roleConfig: config });
+      broadcast();
+    }
+
+    function startGame() {
+      if (!state.isHost || !validConfig()) return;
+      primeSpeech();
+      assignRoles();
+      state.roundNumber = 0;
+      state.gameOver = null;
+      state.voteResult = null;
+      state.morningDeaths = [];
+      state.morningAnnouncement = "";
+      state.roleRevealLeft = 12;
+      broadcastPhase("ROLE_REVEAL");
+      deliverPrivateRoles();
+      roleRevealCountdown();
+      later(() => runNightPhase(), 12000);
+    }
+
+    function assignRoles() {
+      const shuffled = [...fullPlayers].sort(() => Math.random() - .5);
+      shuffled.forEach((p) => {
+        p.alive = true;
+        p.connected = p.connected !== false;
+        p.role = "villager";
+        p.couplePartnerId = null;
+      });
+      let cursor = 0;
+      for (let i = 0; i < state.roleConfig.mafia; i++) shuffled[cursor++].role = "mafia";
+      ["police", "doctor", "whore", "jester"].forEach((key) => {
+        if (state.roleConfig[key]) shuffled[cursor++].role = key;
+      });
+      if (state.roleConfig.couple) {
+        const first = shuffled[cursor++];
+        const second = shuffled[cursor++];
+        if (first && second) {
+          first.role = "couple";
+          second.role = "couple";
+          first.couplePartnerId = second.id;
+          second.couplePartnerId = first.id;
+        }
+      }
+      fullPlayers = shuffled.sort((a, b) => Number(b.host) - Number(a.host) || a.name.localeCompare(b.name));
+    }
+
+    function deliverPrivateRoles() {
+      fullPlayers.forEach((p) => sendPrivateRole(p));
+    }
+
+    function sendPrivateRole(player) {
+      if (!player || !player.role) return;
+      const partner = player.couplePartnerId ? fullPlayers.find((candidate) => candidate.id === player.couplePartnerId) : null;
+      toPlayer(player.id, {
+        type: "PRIVATE",
+        role: player.role,
+        couplePartnerId: player.couplePartnerId || null,
+        couplePartnerName: partner ? partner.name : null,
+        mafiaIds: fullPlayers.filter((p) => p.role === "mafia").map((p) => p.id)
+      });
+    }
+
+    function roleRevealCountdown() {
+      let left = 12;
+      const tick = () => {
+        if (state.phase !== "ROLE_REVEAL") return;
+        state.roleRevealLeft = left;
+        render();
+        left -= 1;
+        if (left >= 0) later(tick, 1000);
+      };
+      tick();
+    }
+
+    async function runNightPhase() {
+      if (runningNight || !state.isHost || state.gameOver) return;
+      runningNight = true;
+      nightActions = {};
+      votes = {};
+      state.roundNumber += 1;
+      broadcastPhase("NIGHT_BLACK", { selectedVote: null, voteResult: null });
+      await speakWait(`Night ${state.roundNumber}. Everyone, close your eyes.`);
+      await sleep(2200);
+      await runNightRole("whore", "Courtesan, open your eyes. Choose your target for tonight on your screen.", "Courtesan, close your eyes. Thank you.");
+      await runNightRole("mafia", "Mafia, open your eyes. Agree on your victim and choose on your screen.", "Mafia, close your eyes.");
+      await runNightRole("doctor", "Doctor, open your eyes. Choose someone to protect tonight.", "Doctor, close your eyes. Rest easy.");
+      await runNightRole("police", "Detective, open your eyes. Choose someone to investigate on your screen.", "Detective, close your eyes. Remember what you have learned.");
+      await speakWait("Everyone, open your eyes. Morning has arrived.");
+      await sleep(1400);
+      resolveMorningPhase();
+      runningNight = false;
+    }
+
+    async function runNightRole(roleKey, openLine, closeLine) {
+      const aliveWithRole = fullPlayers.filter((p) => p.alive && p.role === roleKey);
+      if (!aliveWithRole.length) return;
+      const phase = ROLES[roleKey].nightPhase;
+      broadcastPhase(phase, { actionSubmittedPhase: null });
+      await speakWait(openLine);
+      await waitForAction(roleKey, 90000);
+      if (roleKey === "police") sendPoliceResult();
+      await speakWait(closeLine);
+      broadcastPhase("NIGHT_BLACK");
+      await sleep(roleKey === "police" ? 10000 : 2500);
+    }
+
+    function waitForAction(roleKey, ms) {
+      return new Promise((resolve) => {
+        const valid = validTargetsForRole(roleKey, fullPlayers.find((p) => p.role === roleKey && p.alive)?.id);
+        nightWaiter = { roleKey, resolve };
+        later(() => {
+          if (nightWaiter && nightWaiter.roleKey === roleKey) {
+            if (!nightActions[roleKey] && valid.length) nightActions[roleKey] = valid[Math.floor(Math.random() * valid.length)].id;
+            const done = nightWaiter.resolve;
+            nightWaiter = null;
+            done();
+          }
+        }, ms);
+      });
+    }
+
+    function validTargetsForRole(roleKey, actorId) {
+      return fullPlayers.filter((p) => {
+        if (!p.alive) return false;
+        if (roleKey === "mafia") return p.role !== "mafia";
+        if (roleKey === "doctor") return true;
+        return p.id !== actorId;
+      });
+    }
+
+    function acceptNightAction(playerId, message) {
+      if (!state.isHost) return;
+      const actor = fullPlayers.find((p) => p.id === playerId);
+      if (!actor || !actor.alive || actor.role !== message.role) return;
+      if (ROLES[actor.role].nightPhase !== state.phase) return;
+      if (nightActions[actor.role]) return;
+      const targets = validTargetsForRole(actor.role, actor.id);
+      if (!targets.some((p) => p.id === message.targetId)) return;
+      nightActions[actor.role] = message.targetId;
+      sendHostBackup();
+      if (nightWaiter && nightWaiter.roleKey === actor.role) {
+        const done = nightWaiter.resolve;
+        nightWaiter = null;
+        done();
+      }
+    }
+
+    function sendNightAction(targetId) {
+      const phase = state.phase;
+      if (state.isHost) {
+        acceptNightAction(state.selfId, { role: state.privateRole, targetId });
+      } else {
+        safeSend(hostConn, { type: "NIGHT_ACTION", role: state.privateRole, targetId });
+      }
+      setState({ actionSubmittedPhase: phase });
+    }
+
+    function sendPoliceResult() {
+      const detective = fullPlayers.find((p) => p.alive && p.role === "police");
+      const targetId = nightActions.police;
+      if (!detective || !targetId) return;
+      const target = fullPlayers.find((p) => p.id === targetId);
+      if (!target) return;
+      toPlayer(detective.id, { type: "POLICE_RESULT", targetName: target.name, isMafia: target.role === "mafia" });
+    }
+
+    function resolveMorningPhase() {
+      const result = resolveMorning(nightActions, fullPlayers);
+      const deaths = result.deaths;
+      let announcement = "";
+      if (!deaths.length) {
+        announcement = "No one died last night.";
+      } else if (deaths.length === 1) {
+        announcement = `${deaths[0].name} was found dead this morning.`;
+      } else {
+        announcement = `${deaths.map((p) => p.name).join(" and ")} were found dead.`;
+        const heartbreak = deaths.filter((p) => p.heartbreak).map((p) => p.name);
+        if (heartbreak.length) announcement += ` ${heartbreak.join(" and ")} died of heartbreak.`;
+      }
+      const win = checkWin(fullPlayers);
+      state.morningDeaths = deaths.map((p) => ({ id: p.id, name: p.name, role: p.role, heartbreak: !!p.heartbreak }));
+      state.morningAnnouncement = announcement;
+      if (win) {
+        state.gameOver = win;
+        broadcastPhase("GAME_OVER");
+        speak(win.speech);
+      } else {
+        broadcastPhase("MORNING");
+        speak(announcement);
+      }
+    }
+
+    function resolveMorning(actions, players) {
+      const whoreTarget = actions.whore;
+      const mafiaTarget = actions.mafia;
+      const doctorTarget = actions.doctor;
+      const whoreVisitedMafia = whoreTarget && players.find((p) => p.id === whoreTarget && p.role === "mafia");
+      let deaths = [];
+      if (mafiaTarget && !whoreVisitedMafia) {
+        const victim = players.find((p) => p.id === mafiaTarget && p.alive);
+        if (victim && doctorTarget !== mafiaTarget) {
+          victim.alive = false;
+          deaths.push(victim);
+        }
+      }
+      const coupleDeaths = [];
+      deaths.forEach((dead) => {
+        if (!dead.couplePartnerId) return;
+        const partner = players.find((p) => p.id === dead.couplePartnerId && p.alive);
+        if (partner) {
+          partner.alive = false;
+          partner.heartbreak = true;
+          coupleDeaths.push(partner);
+        }
+      });
+      deaths = deaths.concat(coupleDeaths);
+      return { deaths, saved: !!(mafiaTarget && doctorTarget === mafiaTarget && !whoreVisitedMafia), mafiaBlocked: !!whoreVisitedMafia };
+    }
+
+    function checkWin(players) {
+      const alive = players.filter((p) => p.alive);
+      const aliveMafia = alive.filter((p) => p.role === "mafia").length;
+      const aliveNonMafia = alive.filter((p) => p.role !== "mafia").length;
+      if (aliveMafia === 0) return { winner: "Town", color: "#22C55E", emoji: "🕯️", speech: "The town wins! Justice prevails. All Mafia members have been eliminated.", reason: "All Mafia members have been eliminated." };
+      if (aliveMafia >= aliveNonMafia) return { winner: "Mafia", color: "#C41E3A", emoji: "🔫", speech: "The Mafia wins! The town falls to darkness.", reason: "The Mafia now controls the town." };
+      return null;
+    }
+
+    function beginDay() {
+      if (!state.isHost || state.phase !== "MORNING") return;
+      broadcastPhase("DAY");
+      speak("The town gathers. Discuss who you believe is hiding among you.");
+    }
+    function beginVoting() {
+      if (!state.isHost || state.phase !== "DAY") return;
+      votes = {};
+      broadcastPhase("VOTING", { selectedVote: null });
+      speak("It is time to vote. Discuss, then choose who you believe is Mafia.");
+    }
+    function acceptVote(playerId, targetId) {
+      if (!state.isHost || state.phase !== "VOTING") return;
+      const voter = fullPlayers.find((p) => p.id === playerId);
+      const target = fullPlayers.find((p) => p.id === targetId);
+      if (!voter || !target || !voter.alive || !target.alive || voter.id === target.id) return;
+      votes[playerId] = targetId;
+      broadcast();
+      maybeResolveVotes();
+    }
+    function sendVote(targetId) {
+      if (state.selectedVote || !isAliveSelf()) return;
+      if (state.isHost) acceptVote(state.selfId, targetId);
+      else safeSend(hostConn, { type: "VOTE", targetId });
+      setState({ selectedVote: targetId });
+    }
+    function maybeResolveVotes(force = false) {
+      if (!state.isHost || state.phase !== "VOTING") return;
+      const voters = aliveVoters();
+      if (force || voters.every((p) => votes[p.id])) resolveVotingPhase();
+    }
+    function resolveVotingPhase() {
+      const result = resolveVoting(votes, fullPlayers);
+      if (result.jesterWin) {
+        state.gameOver = { winner: "Jester", color: "#D4A017", emoji: "🃏", speech: result.speech, reason: `${result.elimName} fooled everyone!` };
+        broadcastPhase("GAME_OVER");
+        speak(result.speech);
+        return;
+      }
+      state.voteResult = result;
+      const win = !result.tie ? checkWin(fullPlayers) : null;
+      if (win) {
+        state.gameOver = win;
+        broadcastPhase("GAME_OVER");
+        speak(win.speech);
+      } else {
+        broadcastPhase("VOTE_RESULT");
+        if (result.tie) speak("The vote is tied. No one is eliminated. Night falls once more.");
+        else speak(`${result.eliminated.name} has been eliminated. They were the ${role(result.eliminated.role).label}.`);
+        later(() => runNightPhase(), 9000);
+      }
+    }
+    function resolveVoting(voteMap, players) {
+      const counts = {};
+      Object.values(voteMap).forEach((id) => counts[id] = (counts[id] || 0) + 1);
+      let maxVotes = 0;
+      let winner = null;
+      let tie = false;
+      Object.entries(counts).forEach(([id, count]) => {
+        if (count > maxVotes) {
+          maxVotes = count;
+          winner = id;
+          tie = false;
+        } else if (count === maxVotes) {
+          tie = true;
+        }
+      });
+      if (tie || !winner) return { tie: true };
+      const eliminated = players.find((p) => p.id === winner);
+      if (!eliminated) return { tie: true };
+      if (eliminated.role === "jester") {
+        return { jesterWin: true, elimName: eliminated.name, speech: `The Jester wins! ${eliminated.name} fooled everyone and was voted out by the town!` };
+      }
+      eliminated.alive = false;
+      let coupleDeathName = null;
+      if (eliminated.couplePartnerId) {
+        const partner = players.find((p) => p.id === eliminated.couplePartnerId && p.alive);
+        if (partner) {
+          partner.alive = false;
+          partner.heartbreak = true;
+          coupleDeathName = partner.name;
+        }
+      }
+      return { tie: false, eliminated: { id: eliminated.id, name: eliminated.name, role: eliminated.role }, coupleDeathName };
+    }
+
+    function playAgain() {
+      clearTimers();
+      runningNight = false;
+      nightActions = {};
+      votes = {};
+      state.privateRole = null;
+      state.couplePartnerId = null;
+      state.couplePartnerName = null;
+      state.mafiaIds = [];
+      state.gameOver = null;
+      state.voteResult = null;
+      state.morningDeaths = [];
+      state.morningAnnouncement = "";
+      state.roundNumber = 0;
+      state.selectedVote = null;
+      state.actionSubmittedPhase = null;
+      if (state.isHost) {
+        fullPlayers.forEach((p) => {
+          p.alive = true;
+          p.role = null;
+          p.couplePartnerId = null;
+          p.heartbreak = false;
+        });
+        broadcastPhase("LOBBY");
+      } else {
+        setState({ screen: "LOBBY", phase: "LOBBY" });
+      }
+    }
+
+    function primeSpeech() {
+      if (!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) {
+        state.speechFallback = true;
+        return;
+      }
+      try {
+        const u = new SpeechSynthesisUtterance("");
+        speechSynthesis.speak(u);
+      } catch (_) {
+        state.speechFallback = true;
+      }
+    }
+    function speak(text) {
+      if (!state.isHost || !text) return;
+      state.narratorLine = text;
+      if (state.speechFallback || !("speechSynthesis" in window)) {
+        state.speechFallback = true;
+        render();
+        return;
+      }
+      speechQueue.push(text);
+      if (!speaking) processSpeechQueue();
+      render();
+    }
+    function speakWait(text) {
+      speak(text);
+      if (!state.speechFallback) return sleep(Math.max(1800, text.length * 42));
+      return new Promise((resolve) => {
+        manualSpeechResolve = resolve;
+        render();
+      });
+    }
+    function continueNarration() {
+      if (manualSpeechResolve) {
+        const done = manualSpeechResolve;
+        manualSpeechResolve = null;
+        done();
+      }
+    }
+    function processSpeechQueue() {
+      if (!speechQueue.length) {
+        speaking = false;
+        return;
+      }
+      speaking = true;
+      const utterance = new SpeechSynthesisUtterance(speechQueue.shift());
+      utterance.rate = .82;
+      utterance.pitch = .88;
+      utterance.volume = 1;
+      utterance.onend = utterance.onerror = () => setTimeout(processSpeechQueue, 500);
+      try { speechSynthesis.speak(utterance); } catch (_) { state.speechFallback = true; speaking = false; render(); }
+    }
+
+    function inviteUrl(code = state.roomCode) {
+      if (!code || !isHostedPage()) return "";
+      const url = new URL(location.href);
+      url.searchParams.set("room", code);
+      url.hash = "";
+      return url.toString();
+    }
+
+    function inviteText() {
+      const link = inviteUrl();
+      if (link) return `Join my Mafia game.\nRoom code: ${state.roomCode}\n${link}`;
+      return `Join my Mafia game.\nRoom code: ${state.roomCode}\nOpen the Mafia page on your phone, tap Join a Game, and enter this code.`;
+    }
+
+    async function copyInvite() {
+      const text = inviteText();
+      try {
+        if (!navigator.clipboard) throw new Error("Clipboard unavailable");
+        await navigator.clipboard.writeText(text);
+        setState({ error: isHostedPage() ? "Invite copied." : "Room code copied. Host online for clickable invite links." });
+      } catch (_) {
+        setState({ error: text });
+      }
+    }
+
+    async function shareRoom() {
+      const text = inviteText();
+      const url = inviteUrl();
+      const payload = url ? { title: "Mafia", text: `Join my Mafia game. Room code: ${state.roomCode}`, url } : { title: "Mafia", text };
+      if (navigator.share) {
+        try {
+          await navigator.share(payload);
+          return;
+        } catch (err) {
+          if (err && err.name === "AbortError") return;
+        }
+      }
+      await copyInvite();
+    }
+
+    function installPwaHooks() {
+      if (isHostedPage()) {
+        const link = document.createElement("link");
+        link.rel = "manifest";
+        link.href = "/manifest.json";
+        document.head.appendChild(link);
+        if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+        return;
+      }
+      const manifest = {
+        name: "Mafia - Synchronized Game Engine",
+        short_name: "Mafia",
+        start_url: ".",
+        display: "standalone",
+        background_color: "#080808",
+        theme_color: "#080808",
+        icons: [{
+          src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' fill='%23080808'/%3E%3Ctext x='256' y='330' text-anchor='middle' font-size='280' font-family='Georgia' fill='%23C41E3A'%3EM%3C/text%3E%3C/svg%3E",
+          sizes: "512x512",
+          type: "image/svg+xml",
+          purpose: "any maskable"
+        }]
+      };
+      const link = document.createElement("link");
+      link.rel = "manifest";
+      link.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" }));
+      document.head.appendChild(link);
+      if ("serviceWorker" in navigator && location.protocol !== "file:") {
+        const sw = `self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(clients.claim()));self.addEventListener('fetch',e=>e.respondWith(fetch(e.request).catch(()=>caches.match(e.request))));`;
+        navigator.serviceWorker.register(URL.createObjectURL(new Blob([sw], { type: "text/javascript" }))).catch(() => {});
+      }
+    }
+
+    function render() {
+      document.body.classList.toggle("blackout", ["NIGHT_BLACK"].includes(state.screen) || shouldBlackout());
+      app.innerHTML = view();
+      bind();
+    }
+
+    function shouldBlackout() {
+      const neededRole = nightRoleByPhase[state.phase];
+      return !!neededRole && (state.privateRole !== neededRole || state.actionSubmittedPhase === state.phase || !isAliveSelf());
+    }
+
+    function view() {
+      if (state.hostDisconnected) return hostDisconnectedView();
+      if (state.screen === "HOST_RECOVERY") return hostRecoveryView();
+      if (state.screen === "LANDING") return landingView();
+      if (state.screen === "HOST_SETUP") return setupView("host");
+      if (state.screen === "JOIN_SETUP") return setupView("join");
+      if (state.screen === "CONNECTING") return connectingView();
+      if (state.screen === "LOBBY") return lobbyView();
+      if (state.screen === "ROLE_REVEAL") return roleRevealView();
+      if (state.screen === "POLICE_RESULT") return policeResultView();
+      if (state.phase === "GAME_OVER" || state.screen === "GAME_OVER") return gameOverView();
+      if (state.phase === "NIGHT_BLACK" || shouldBlackout()) return blackoutView();
+      if (nightRoleByPhase[state.phase]) return nightActionView();
+      if (state.phase === "MORNING") return morningView();
+      if (state.phase === "DAY") return dayView();
+      if (state.phase === "VOTING") return votingView();
+      if (state.phase === "VOTE_RESULT") return voteResultView();
+      return landingView();
+    }
+
+    function landingView() {
+      const last = lastSession();
+      return `<main class="screen center">
+        <div class="wordmark">MAFIA</div>
+        <div class="subtitle">Synchronized Game Engine</div>
+        <div class="stack" style="max-width:340px;margin-top:14px">
+          <button class="btn btn-primary" data-nav="HOST_SETUP">Host a Game</button>
+          <button class="btn btn-secondary" data-nav="JOIN_SETUP">Join a Game</button>
+          ${last ? `<button class="btn btn-ghost" id="rejoinLast">Rejoin ${esc(last.code)}</button>` : ""}
+        </div>
+        <div class="subtitle footer-note">OPEN ON EACH PHONE · HOST CAN BE A PHONE · NO ACCOUNT REQUIRED</div>
+      </main>`;
+    }
+
+    function setupView(mode) {
+      const isJoin = mode === "join";
+      const saved = esc(localStorage.getItem(storage.name) || "");
+      const invited = esc(state.inviteCode || state.roomCode || "");
+      return `<main class="screen center">
+        <div class="stack" style="max-width:340px">
+          <h1>${isJoin ? "Join a Game" : "Host Setup"}</h1>
+          <label class="field"><span class="label">Your name</span><input class="input" id="name" maxlength="24" autocomplete="name" value="${saved}"></label>
+          ${isJoin ? `<label class="field"><span class="label">Room Code</span><input class="input code-input" id="code" maxlength="6" autocomplete="off" inputmode="text" value="${invited}"></label>` : ""}
+          <button class="btn ${isJoin ? "btn-primary" : "btn-gold"}" id="${isJoin ? "joinGame" : "createRoom"}">${isJoin ? "Join Game" : "Create Room"}</button>
+          <button class="btn btn-ghost" data-nav="LANDING">← Back</button>
+          <div class="error">${esc(state.error)}</div>
+        </div>
+      </main>`;
+    }
+
+    function connectingView() {
+      return `<main class="screen center">
+        <div class="spinner">⌛</div>
+        <div class="subtitle">CONNECTING...</div>
+        <p>${state.roomCode ? "Room " + esc(state.roomCode) : "Preparing the table."}</p>
+      </main>`;
+    }
+
+    function lobbyView() {
+      const players = state.isHost ? publicPlayers() : state.players;
+      const modal = state.modal === "premium" ? premiumModal() : "";
+      return `<main class="screen">
+        ${state.isHost ? hostLobbyTop() : `<h2>Lobby</h2><p class="pulse">Waiting for host to configure and start...</p>`}
+        <section class="panel">
+          <div class="section-title">Players</div>
+          ${playerList(players)}
+        </section>
+        ${state.isHost ? phoneHostHelpView() + roleConfigView() + monetizationView() + narratorView() : ""}
+        ${!state.isHost ? `<p class="subtitle footer-note">Connected to Room ${esc(state.roomCode)}</p>` : ""}
+        ${modal}
+      </main>`;
+    }
+
+    function hostLobbyTop() {
+      const hasLink = !!inviteUrl();
+      const backendLabel = state.backendStatus === "persistent" ? "BACKEND SAVING" : state.backendStatus === "online" ? "BACKEND ON" : state.backendStatus === "checking" ? "BACKEND CHECKING" : state.backendStatus === "offline" ? "STATIC ONLY" : "LOCAL FILE";
+      const backendHelp = state.backendStatus === "offline" ? "Invite links work, but backend recovery is unavailable on this host." : hasLink ? "Mobile invite link auto-fills this room code." : "Local file mode: share the room code. For clickable phone links, host this file online first.";
+      return `<section class="stack" style="align-items:center;text-align:center;margin-bottom:16px">
+        <div class="subtitle">ROOM CODE</div>
+        <div class="room-code">${esc(state.roomCode)}</div>
+        <div class="badges" style="justify-content:center">
+          <span class="badge host">${backendLabel}</span>
+          <span class="badge ${state.wakeLockActive ? "you" : ""}">${state.wakeLockActive ? "SCREEN AWAKE" : "KEEP PHONE AWAKE"}</span>
+        </div>
+        <button class="btn btn-secondary btn-small" id="shareRoom">Share Invite</button>
+        <button class="btn btn-ghost btn-small" id="copyInvite">Copy Invite</button>
+        <p class="subtitle footer-note">${backendHelp}</p>
+        ${state.error ? `<div class="error">${esc(state.error)}</div>` : ""}
+      </section>`;
+    }
+
+    function phoneHostHelpView() {
+      if (isHostedPage()) return "";
+      return `<section class="panel">
+        <div class="section-title">Host From Your Phone</div>
+        <p>Put this single HTML file on a static HTTPS host, open that URL on your phone, then tap Host a Game. Netlify Drop, GitHub Pages, Vercel, or any simple static host works. Once it is online, Share Invite sends a real mobile link that opens Join with the room code filled in.</p>
+      </section>`;
+    }
+
+    function roleConfigView() {
+      const config = state.roleConfig;
+      const tooMany = roleSlots(config) > fullPlayers.length;
+      const invalid = !validConfig(config);
+      return `<section class="panel">
+        <div class="section-title">Role Configuration</div>
+        ${roleOrder.map((key) => {
+          const r = role(key);
+          const notes = key === "mafia" ? `Required · max ${Math.max(1, fullPlayers.length - 2)}` : key === "couple" ? "Assigns 2 players" : "One max";
+          return `<div class="role-row">
+            <div class="name-line"><span>${r.icon}</span><div><div>${r.label}</div><div class="role-meta">${notes}</div></div></div>
+            <div class="counter">
+              <button class="btn step-btn" data-role-dec="${key}">−</button>
+              <span class="count">${config[key] || 0}</span>
+              <button class="btn step-btn" data-role-inc="${key}">+</button>
+            </div>
+          </div>`;
+        }).join("")}
+        <div class="role-row">
+          <div class="name-line"><span>${ROLES.villager.icon}</span><div><div>Villagers</div><div class="role-meta">Fills remainder</div></div></div>
+          <span class="count ${villagerCount(config) < 0 ? "crimson" : ""}">${villagerCount(config)}</span>
+        </div>
+        <div class="error">${tooMany ? "Too many roles!" : fullPlayers.length < 3 ? "At least 3 players are required." : ""}</div>
+        <button class="btn btn-gold" id="startGame" ${invalid ? "disabled" : ""}>Start Game · ${fullPlayers.length} Players</button>
+      </section>`;
+    }
+
+    function monetizationView() {
+      return `<section class="ad">
+        <div class="subtitle">AD PLACEHOLDER — Free Tier</div>
+        <button class="btn btn-ghost btn-small" data-modal="premium">Upgrade to remove ads →</button>
+      </section>
+      <section class="panel">
+        <div class="section-title">Locked Role Card Skins</div>
+        <div class="skins">
+          ${["Mafia", "Detective", "Jester"].map((name) => `<button class="skin" data-modal="premium"><span>🔒</span><strong>${name}</strong><span class="price">$1.99</span></button>`).join("")}
+        </div>
+      </section>`;
+    }
+
+    function premiumModal() {
+      const plans = [
+        ["Free", "$0", ["Ads in lobby", "Temporary rooms", "Classic roles"]],
+        ["Premium", "$4.99/mo", ["Ad-free", "Persistent room codes", "Stats dashboard"]],
+        ["Guild", "$39.99/yr", ["Experimental roles", "Spectator mode", "Group perks"]]
+      ];
+      return `<div class="modal-backdrop"><section class="modal">
+        <div class="topbar"><h2>Upgrade</h2><button class="btn btn-ghost btn-small" data-modal="">Close</button></div>
+        <div class="plans">${plans.map((plan) => `<article class="plan"><h3>${plan[0]}</h3><p class="gold">${plan[1]}</p><ul>${plan[2].map((f) => `<li>${f}</li>`).join("")}</ul></article>`).join("")}</div>
+      </section></div>`;
+    }
+
+    function roleRevealView() {
+      const r = role(state.privateRole);
+      return `<main class="screen role-reveal">
+        <div class="subtitle">YOUR SECRET ROLE</div>
+        <div class="role-icon">${r.icon}</div>
+        <div class="role-name" style="color:${r.color}">${r.label}</div>
+        <div class="subtitle">${r.alignment} · ${r.action}</div>
+        <p style="max-width:320px">${r.description}</p>
+        ${state.couplePartnerName ? `<div class="partner-box">💞 Your partner is ${esc(state.couplePartnerName)}</div>` : ""}
+        ${state.privateRole === "mafia" ? mafiaTeamBox() : ""}
+        <p class="subtitle">Remember your role.<br>Tell no one.<br>Game begins in ${Math.max(0, state.roleRevealLeft)} seconds...</p>
+      </main>`;
+    }
+
+    function mafiaTeamBox() {
+      const names = state.players.filter((p) => state.mafiaIds.includes(p.id)).map((p) => p.name).join(", ");
+      return names ? `<div class="announce">Mafia team: ${esc(names)}</div>` : "";
+    }
+
+    function blackoutView() {
+      return `<main class="screen black">
+        <div class="black-moon">🌑</div>
+        <h2>Close Your Eyes</h2>
+        <div class="subtitle" style="color:#0d0d0d">Night ${state.roundNumber}</div>
+        ${state.isHost ? `<div class="host-indicator label">HOST · Narrating</div>` : ""}
+      </main>`;
+    }
+
+    function nightActionView() {
+      const r = role(state.privateRole);
+      const targets = targetListForSelf(state.privateRole);
+      return `<main class="screen action">
+        <section class="stack" style="align-items:center;text-align:center;margin-top:20px">
+          <div class="role-icon">${r.icon}</div>
+          <h2 style="color:${r.color}">${r.label}</h2>
+          <p>${actionPrompt[state.privateRole]}</p>
+        </section>
+        <section class="panel" style="background:#050505;margin-top:20px">
+          ${targets.length ? targets.map((p) => `<button class="target-row" data-night-target="${p.id}"><span>${esc(p.name)}</span><span>›</span></button>`).join("") : `<p>No valid targets.</p>`}
+        </section>
+        ${state.isHost ? narratorView() : ""}
+      </main>`;
+    }
+
+    function targetListForSelf(roleKey) {
+      const self = getSelf();
+      return state.players.filter((p) => {
+        if (!p.alive) return false;
+        if (roleKey === "mafia") return !state.mafiaIds.includes(p.id);
+        if (roleKey === "doctor") return true;
+        return self ? p.id !== self.id : true;
+      });
+    }
+
+    function policeResultView() {
+      const result = state.policeResult || { targetName: "", isMafia: false };
+      return `<main class="screen center result-blue">
+        <div class="role-icon">🔍</div>
+        <div class="subtitle">INVESTIGATION RESULT</div>
+        <h2>${esc(result.targetName)}</h2>
+        <h1 style="color:${result.isMafia ? "var(--crimson)" : "var(--green)"}">${result.isMafia ? "MAFIA" : "NOT MAFIA"}</h1>
+        <p>Remember this information.<br>Screen closes in 12 seconds.</p>
+        <button class="btn btn-ghost" id="closePolice">Close Eyes</button>
+      </main>`;
+    }
+
+    function morningView() {
+      const alive = state.players.filter((p) => p.alive);
+      return `<main class="screen">
+        <section class="stack" style="align-items:center;text-align:center">
+          <div class="role-icon">☀️</div>
+          <h2 class="gold">MORNING</h2>
+          <div class="subtitle">Round ${state.roundNumber}</div>
+        </section>
+        <div class="announce">${esc(state.morningAnnouncement)}</div>
+        ${state.morningDeaths.length ? `<section class="panel"><div class="section-title">Dead</div>${state.morningDeaths.map((p) => `<div class="player-row"><span>💀 ${esc(p.name)}</span><span class="badge">${role(p.role).label}</span></div>`).join("")}</section>` : ""}
+        <section class="panel"><div class="section-title">Alive Players</div>${playerList(alive)}</section>
+        ${state.isHost ? `<button class="btn btn-primary" id="beginDay">Begin Day Discussion →</button>${narratorView()}` : `<p class="subtitle pulse">Waiting for host...</p>`}
+      </main>`;
+    }
+
+    function dayView() {
+      const alive = state.players.filter((p) => p.alive);
+      const dead = state.players.filter((p) => !p.alive);
+      return `<main class="screen">
+        <h2>Day ${state.roundNumber}</h2>
+        <p>Discuss · Find the Mafia</p>
+        <section class="panel"><div class="section-title">Alive (${alive.length})</div>${playerList(alive)}</section>
+        ${dead.length ? `<section class="panel"><div class="section-title">Eliminated</div>${playerList(dead)}</section>` : ""}
+        ${state.isHost ? `<button class="btn btn-primary" id="beginVoting">⚖️ Start Voting</button>${narratorView()}` : `<p class="subtitle pulse">Discuss with the group. Voting opens when the host is ready.</p>`}
+      </main>`;
+    }
+
+    function votingView() {
+      const self = getSelf();
+      const alive = state.players.filter((p) => p.alive);
+      const targets = alive.filter((p) => !self || p.id !== self.id);
+      const already = !!state.selectedVote || (state.isHost && !!votes[state.selfId]);
+      return `<main class="screen">
+        <h2 class="crimson">VOTE</h2>
+        <p>Who is the Mafia?</p>
+        ${state.isHost ? `<div class="subtitle">${Object.keys(votes).length} / ${aliveVoters().length} votes cast</div>` : ""}
+        ${!isAliveSelf() ? `<div class="announce">You are dead. Watch the vote.</div>` : already ? `<div class="announce green">✓ Vote cast · Waiting for others...</div>` : ""}
+        <section class="panel">
+          ${targets.map((p) => `<button class="target-row ${state.selectedVote === p.id ? "selected" : ""}" data-vote-target="${p.id}" ${already || !isAliveSelf() ? "disabled" : ""}><span>${esc(p.name)}</span><span>${state.selectedVote === p.id ? '<span class="badge you">YOUR VOTE ✓</span>' : "›"}</span></button>`).join("")}
+        </section>
+        ${state.isHost ? `<button class="btn btn-ghost btn-small" id="forceResolve">Force Resolve</button>${narratorView()}` : ""}
+      </main>`;
+    }
+
+    function voteResultView() {
+      const result = state.voteResult || { tie: true };
+      return `<main class="screen center">
+        <div class="role-icon">⚖️</div>
+        ${result.tie ? `<h2>Tied Vote</h2><p>No consensus. No one is eliminated today.</p>` : `<p>The town has spoken.</p><h2>${esc(result.eliminated.name)}</h2><p>has been eliminated.</p><div class="announce">They were —<br>${role(result.eliminated.role).icon} <span style="color:${role(result.eliminated.role).color}">${role(result.eliminated.role).label}</span>${result.coupleDeathName ? `<br>💞 ${esc(result.coupleDeathName)} dies of heartbreak.` : ""}</div>`}
+        <p class="subtitle pulse">Night falls again...</p>
+      </main>`;
+    }
+
+    function gameOverView() {
+      const game = state.gameOver || {};
+      return `<main class="screen center" style="background:#030303">
+        <div class="role-icon" style="font-size:4rem">${game.emoji || "⚰️"}</div>
+        <div class="subtitle">Game Over</div>
+        <h1 style="color:${game.color || "var(--white)"}">${esc(game.winner || "Someone")} Wins!</h1>
+        <p>${esc(game.reason || game.speech || "")}</p>
+        <section class="panel" style="text-align:left">
+          <div class="section-title">Final Roles</div>
+          <div class="final-list">${state.players.map((p) => finalRoleRow(p)).join("")}</div>
+        </section>
+        <button class="btn btn-ghost" id="playAgain">Play Again</button>
+      </main>`;
+    }
+
+    function finalRoleRow(p) {
+      const canSee = state.isHost || p.id === state.selfId || !p.alive;
+      const r = canSee ? role(p.role || "villager") : null;
+      return `<div class="player-row"><div class="name-line"><span>${p.alive ? "🟢" : "💀"}</span><span class="name">${esc(p.name)}</span>${p.id === state.selfId ? '<span class="badge you">YOU</span>' : ""}</div><span class="badge">${r ? `${r.icon} ${r.label}` : "Hidden"}</span></div>`;
+    }
+
+    function hostDisconnectedView() {
+      return `<main class="screen center">
+        <h1>Host disconnected</h1>
+        <p>The table has gone silent.</p>
+        <button class="btn btn-primary" id="returnLanding">Return to Landing</button>
+      </main>`;
+    }
+
+    function hostRecoveryView() {
+      return `<main class="screen center">
+        <div class="spinner">⌛</div>
+        <h1>Recovering Room</h1>
+        <p>${esc(state.recoveryMessage || "The host left. Reconnecting the table...")}</p>
+        <p class="subtitle footer-note">Keep this page open. One player will automatically become the new host.</p>
+      </main>`;
+    }
+
+    function playerList(players) {
+      if (!players.length) return `<p>No players yet.</p>`;
+      return players.map((p) => `<div class="player-row">
+        <div class="name-line"><span class="dot ${p.alive === false ? "dead" : ""}"></span><span class="name">${esc(p.name)}</span></div>
+        <div class="badges">${p.host ? '<span class="badge host">HOST</span>' : ""}${p.id === state.selfId ? '<span class="badge you">YOU</span>' : ""}${p.connected === false ? '<span class="badge">OFFLINE</span>' : ""}</div>
+      </div>`).join("");
+    }
+
+    function narratorView() {
+      if (!state.narratorLine) return "";
+      return `<section class="narrator">
+        <div class="announce"><span class="subtitle">Narrator</span><br>${esc(state.narratorLine)}</div>
+        ${state.speechFallback && manualSpeechResolve ? `<button class="btn btn-primary" id="continueNarration">Continue →</button>` : ""}
+      </section>`;
+    }
+
+    function bind() {
+      document.querySelectorAll("[data-nav]").forEach((el) => el.addEventListener("click", () => setState({ screen: el.dataset.nav, phase: el.dataset.nav, error: "" })));
+      $("#createRoom")?.addEventListener("click", () => {
+        const name = $("#name").value.trim();
+        if (!name) return setState({ error: "Please enter your name." });
+        createPeerAsHost(name);
+      });
+      $("#joinGame")?.addEventListener("click", () => {
+        const name = $("#name").value.trim();
+        const code = $("#code").value.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+        if (!name) return setState({ error: "Please enter your name." });
+        if (code.length !== 6) return setState({ error: "Enter a 6-character room code." });
+        joinPeerRoom(name, code);
+      });
+      $("#code")?.addEventListener("input", (e) => {
+        e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+      });
+      $("#shareRoom")?.addEventListener("click", shareRoom);
+      $("#copyInvite")?.addEventListener("click", copyInvite);
+      document.querySelectorAll("[data-role-inc]").forEach((el) => el.addEventListener("click", () => updateRoleConfig(el.dataset.roleInc, 1)));
+      document.querySelectorAll("[data-role-dec]").forEach((el) => el.addEventListener("click", () => updateRoleConfig(el.dataset.roleDec, -1)));
+      $("#startGame")?.addEventListener("click", startGame);
+      document.querySelectorAll("[data-night-target]").forEach((el) => el.addEventListener("click", () => sendNightAction(el.dataset.nightTarget)));
+      $("#closePolice")?.addEventListener("click", () => setState({ screen: state.phase, policeResult: null }));
+      $("#beginDay")?.addEventListener("click", beginDay);
+      $("#beginVoting")?.addEventListener("click", beginVoting);
+      document.querySelectorAll("[data-vote-target]").forEach((el) => el.addEventListener("click", () => sendVote(el.dataset.voteTarget)));
+      $("#forceResolve")?.addEventListener("click", () => maybeResolveVotes(true));
+      $("#playAgain")?.addEventListener("click", playAgain);
+      $("#returnLanding")?.addEventListener("click", () => {
+        cleanupPeer();
+        releaseWakeLock();
+        setState({ screen: "LANDING", phase: "LANDING", hostDisconnected: false });
+      });
+      $("#continueNarration")?.addEventListener("click", continueNarration);
+      $("#rejoinLast")?.addEventListener("click", rejoinLastRoom);
+      document.querySelectorAll("[data-modal]").forEach((el) => el.addEventListener("click", () => setState({ modal: el.dataset.modal || null })));
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && state.isHost) requestWakeLock();
+    });
+
+    window.addEventListener("pagehide", () => {
+      if (state.isHost && state.roomCode) sendBackendBackup(currentBackup());
+    });
+
+    installPwaHooks();
+    checkBackendHealth();
+    render();
+  })();
+  </script>
+</body>
+</html>
